@@ -19,13 +19,31 @@ func NormalizeSuiAddress(input string) models.SuiAddress {
 		addr = addr[2:]
 	}
 
-	addr = strings.Repeat("0", 64-len(addr)) + addr
+	// A Sui address is at most 32 bytes (64 hex digits). Only left-pad when the
+	// input is shorter; padding an over-length value would make 64-len(addr)
+	// negative and panic strings.Repeat ("negative Repeat count").
+	if len(addr) < 64 {
+		addr = strings.Repeat("0", 64-len(addr)) + addr
+	}
 	return models.SuiAddress("0x" + addr)
 }
 
 func IsValidSuiAddress(addr models.SuiAddress) bool {
-	addr = NormalizeSuiAddress(string(addr))
-	return len(addr) == 66 && strings.HasPrefix(string(addr), "0x")
+	s := strings.ToLower(string(addr))
+	s = strings.TrimPrefix(s, "0x")
+
+	// A Sui address is a non-empty, hex-encoded value of at most 32 bytes
+	// (64 hex digits). Reject anything longer or containing non-hex characters.
+	if len(s) == 0 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
 }
 
 func PrettyPrint(v interface{}) {
